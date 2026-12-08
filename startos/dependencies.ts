@@ -48,7 +48,7 @@ const bitcoind = sdk.Dependency.optional('bitcoind', {
     title: 'Bitcoin',
     icon: 'https://raw.githubusercontent.com/Start9Labs/bitcoin-core-startos/refs/heads/31.x/dep-icon.svg',
   },
-  // Dojo exits on any node whose subversion contains "Knots" (lib/bitcoind-rpc/rpc-client.js).
+  // Dojo exits on any node whose subversion contains "Knots" (lib/bitcoind-rpc/rpc-client.ts).
   versionRange:
     '((>=28.4:42 && <29) || (>=29.5:4 && <30) || (>=30.4:4 && <31) || >=31.2:4) && !#knots && !#knotsprerdts',
   kind: 'running',

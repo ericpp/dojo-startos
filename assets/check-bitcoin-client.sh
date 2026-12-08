@@ -13,7 +13,7 @@ if [ -z "$subversion" ]; then
 fi
 
 # Dojo exits on any node whose subversion contains "Knots"
-# (lib/bitcoind-rpc/rpc-client.js). Caught here so the reason is on the service
+# (lib/bitcoind-rpc/rpc-client.ts). Caught here so the reason is on the service
 # page instead of buried in a crash-looping API's logs.
 case "$subversion" in
 *Knots*)
