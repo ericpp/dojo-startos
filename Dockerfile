@@ -1,29 +1,45 @@
 ##### Build stage
 
-FROM node:24-alpine3.23 AS builder
+FROM node:26-alpine3.23 AS builder
 
-ENV NODE_ENV=production
 ENV APP_DIR=/home/node/app
+# Non-interactive pnpm: no prompt before it replaces node_modules on the prune below.
+ENV CI=true
+# The version upstream's node image ships (ghcr.io/pnpm/pnpm:12).
+ARG PNPM_VERSION=12.26.0
 
 RUN set -ex && \
-    apk --no-cache add gcc g++ make python3 curl cmake zeromq-dev
+    apk --no-cache add gcc g++ make python3 curl cmake zeromq-dev && \
+    npm install -g "pnpm@$PNPM_VERSION" && rm -rf /root/.npm/
 
-# Create app directory and copy source
-RUN mkdir "$APP_DIR"
 COPY ./samourai-dojo/. "$APP_DIR"
+WORKDIR $APP_DIR
 
-# Install node modules
-RUN cd "$APP_DIR" && \
-    npm install --omit=dev
+# The dev dependencies are the TypeScript and admin-app toolchain `build` needs.
+RUN pnpm install --frozen-lockfile
+
+# `build` compiles the server and docker/my-dojo/node/keys.index.ts into dist/,
+# and the admin app into dist/static/admin. The admin app bakes its API prefix
+# (/v2 or /test/v2) in at build time from COMMON_BTC_NETWORK, while this
+# package picks the network at runtime, so build it for both and let
+# backend-entrypoint.sh link the one in use to dist/static/admin.
+ENV DOJO_DOCKER_BUILD=1
+RUN COMMON_BTC_NETWORK=testnet pnpm run build && \
+    mv dist/static/admin /tmp/admin-testnet && \
+    COMMON_BTC_NETWORK=mainnet pnpm run build && \
+    mv dist/static/admin dist/static/admin-mainnet && \
+    mv /tmp/admin-testnet dist/static/admin-testnet
+
+RUN pnpm prune --prod
 
 ##### Tor build
 
 FROM alpine:3.23.3 AS torproject
 
 ENV TOR_GIT_URL=https://gitlab.torproject.org/tpo/core/tor.git
-ENV TOR_VERSION=tor-0.4.9.6
+ENV TOR_VERSION=tor-0.4.9.17
 # TOR_VERSION's commit; the tag is signed by B74417EDDF22AC9F9E90F49142E86A2A11F48D36.
-ARG TOR_COMMIT=894a92ac2279747ec375837a170766cf6bba3711
+ARG TOR_COMMIT=a00b3e0bd288e9ae8eada8af2258a3002dfab6ff
 
 RUN apk --update --no-cache add ca-certificates
 RUN apk --no-cache add alpine-sdk automake autoconf
@@ -74,7 +90,7 @@ RUN go build -a -tags netgo -o /stage/soroban-server ./cmd/server
 
 ##### Final stage
 
-FROM node:24-alpine3.23
+FROM node:26-alpine3.23
 
 ENV NODE_ENV=production
 ENV APP_DIR=/home/node/app
@@ -91,7 +107,6 @@ RUN set -ex && \
 RUN npm install -g pm2 && rm -rf /root/.npm/
 
 COPY --chown=node:node --from=builder $APP_DIR $APP_DIR
-COPY --chown=node:node ./samourai-dojo/docker/my-dojo/node/keys.index.js "$APP_DIR/keys/index.js"
 COPY --chown=node:node ./samourai-dojo/docker/my-dojo/node/pm2.config.cjs "$APP_DIR/pm2.config.cjs"
 COPY --chown=node:node --chmod=754 ./samourai-dojo/docker/my-dojo/node/restart.sh "$APP_DIR/restart.sh"
 COPY --chown=node:node --chmod=754 ./samourai-dojo/docker/my-dojo/node/wait-for-it.sh "$APP_DIR/wait-for-it.sh"

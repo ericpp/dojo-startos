@@ -51,6 +51,8 @@ The four daemons are MariaDB, Soroban, Dojo's API backend, and the nginx front e
 
 **The entrypoint and health scripts are mounted from assets, not baked into the image.** Editing one would otherwise mean rebuilding a Dockerfile that compiles Tor and Soroban from source — so the scripts are a mount and a rebuild is not needed to change them.
 
+**The image carries two builds of the maintenance tool, one per network.** Upstream compiles the tool's API prefix (`/v2` on mainnet, `/test/v2` on testnet) into it at build time; this package picks the network at runtime, so the backend's entrypoint links the matching build to `dist/static/admin` on every start.
+
 The build pins both sources: Tor is cloned at its release tag and checked out at the commit the `Dockerfile` pins for it, and Soroban's source archive must match a pinned SHA-256. See `UPDATING.md`.
 
 ## Volume and Data Layout
