@@ -87,6 +87,8 @@ Two models: one the package owns, and one the container writes for the package t
 
 Dojo's own configuration is not modelled. Everything the package needs to set is passed as environment under `S9_`-prefixed names, and a config script inside the container maps those onto the names Dojo actually reads. **That indirection is load-bearing**: the script sources upstream's own defaults, which would overwrite anything set directly under the upstream names.
 
+**Only the backend and the health checks get the whole set.** The secrets — Dojo's three keys, the MariaDB password, and the Bitcoin RPC cookie the config script reads — stay out of the other daemons' environments: MariaDB gets the network and its own password, which its entrypoint unsets before the server starts; nginx gets the network; and Soroban, a network-facing process under its own user, is started with an allowlist of only the variables its launcher reads.
+
 ## Dependencies
 
 Five declared, and which are actually required depends on two selections.
