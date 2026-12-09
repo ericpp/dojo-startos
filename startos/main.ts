@@ -7,6 +7,7 @@ import { i18n } from './i18n'
 import { manifest } from './manifest'
 import { sdk } from './sdk'
 import {
+  activeIndexer,
   assetsDir,
   bitcoinDir,
   bitcoinNodes,
@@ -86,7 +87,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       'Bitcoin is not reachable yet — check that it is installed with ZeroMQ enabled',
     )
   }
-  const indexer = await getIndexerBridge(effects, store.indexer)
+  const indexer = await getIndexerBridge(
+    effects,
+    activeIndexer(store.bitcoinNode, store.indexer),
+  )
   if (!indexer) throw new Error('The indexer is not reachable yet')
 
   const rpc = splitAddress(bitcoin.rpc)
