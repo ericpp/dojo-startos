@@ -50,11 +50,11 @@ submodule, and Tor and Soroban as pinned source builds inside the `Dockerfile`.
   git ls-remote https://github.com/Dojo-Open-Source-Project/soroban.git 'refs/tags/v<version>*'
   ```
 
-- **Tor**: set `TOR_VERSION` in the `Dockerfile` to the full tag (e.g. `tor-0.4.9.6`), and `TOR_COMMIT`
+- **Tor**: set `TOR_VERSION` in the `Dockerfile` to the full tag (e.g. `tor-0.4.9.17`), and `TOR_COMMIT`
   to the commit it points to. The build fails if the tag resolves anywhere else. Tor's release tags
   are signed, so verify the signature before pinning, against a signer listed on
   [Tor's verification page](https://support.torproject.org/little-t-tor/verify-little-t-tor/)
-  (0.4.9.6 is signed by David Goulet, `B74417EDDF22AC9F9E90F49142E86A2A11F48D36`). If a different
+  (0.4.9.17 is signed by David Goulet, `B74417EDDF22AC9F9E90F49142E86A2A11F48D36`). If a different
   signer tagged the release, update the fingerprint in the `Dockerfile` comment too.
 
   ```sh

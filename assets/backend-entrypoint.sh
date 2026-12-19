@@ -10,14 +10,16 @@ echo "[i] Dojo Tor address: $TOR_ADDRESS"
 mkdir -p /var/lib/tor/hsv3dojo
 echo -n "$TOR_ADDRESS" > /var/lib/tor/hsv3dojo/hostname
 
+# The maintenance tool has its API prefix compiled in, so the image carries a
+# build for each network (see the Dockerfile); serve the one for this network.
 if [ "$COMMON_BTC_NETWORK" = "testnet" ]; then
 	API_BASE_URI=/test/v2
 	EXPLORER_ENDPOINT="$EXPLORER_ONION/testnet4"
-	cp /home/node/app/static/admin/conf/index-testnet.js /home/node/app/static/admin/conf/index.js
+	ln -sfn admin-testnet /home/node/app/dist/static/admin
 else
 	API_BASE_URI=/v2
 	EXPLORER_ENDPOINT="$EXPLORER_ONION"
-	cp /home/node/app/static/admin/conf/index-mainnet.js /home/node/app/static/admin/conf/index.js
+	ln -sfn admin-mainnet /home/node/app/dist/static/admin
 fi
 
 mkdir -p /var/lib/tor/hsv3explorer
