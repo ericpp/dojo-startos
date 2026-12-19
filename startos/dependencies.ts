@@ -15,13 +15,10 @@ import { activeIndexer } from './utils'
 const bitcoinNode = (effects: T.Effects) =>
   storeJson.read((s) => s.bitcoinNode).const(effects)
 
-/** The indexer package Dojo reads from, after the network has had its say. */
-const indexer = async (effects: T.Effects) => {
-  const store = await storeJson
-    .read((s) => ({ bitcoinNode: s.bitcoinNode, indexer: s.indexer }))
-    .const(effects)
-  return store ? activeIndexer(store.bitcoinNode, store.indexer) : 'fulcrum'
-}
+const indexer = async (effects: T.Effects) =>
+  (await storeJson
+    .read((s) => activeIndexer(s.bitcoinNode, s.indexer))
+    .const(effects)) ?? 'fulcrum'
 
 /** Dojo reads raw transactions over RPC and subscribes to blocks over ZeroMQ,
  * neither of which a pruned or unindexed node can serve. */

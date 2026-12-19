@@ -3,6 +3,10 @@ set -ea
 
 source /assets/config.env
 
+# The bootstrap shell needs passwords; MariaDB reads them only from SQL.
+unset S9_MYSQL_PASSWORD
+export -n MYSQL_ROOT_PASSWORD MYSQL_PASSWORD
+
 # DATABASE SETUP
 if [ -d "/run/mysqld" ]; then
 	# mysqld run directory already present, no need to create
@@ -27,7 +31,6 @@ if [ ! -d  /var/lib/mysql/mysql ]; then
 
 	if [ "$MYSQL_ROOT_PASSWORD" = "" ]; then
 		MYSQL_ROOT_PASSWORD=$(pwgen -s 32 1)
-		export MYSQL_ROOT_PASSWORD
 	fi
 
 	tfile=$(mktemp)
@@ -81,8 +84,4 @@ for f in /docker-entrypoint-initdb.d/*; do
 	echo
 done
 
-# Start mysql. `set -a` exported the passwords above, the root one included on
-# a first start; the server has them in its grant tables and needs neither in
-# its environment.
-unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD S9_MYSQL_PASSWORD
 exec /usr/bin/mysqld_safe --user=mysql --datadir='/var/lib/mysql' --bind-address=127.0.0.1

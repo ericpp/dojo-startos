@@ -3,7 +3,8 @@
 
 source /assets/config.env
 
-if mysqladmin --user="$MYSQL_USER" --password="$MYSQL_PASSWORD" ping -h localhost 2>/dev/null; then
+if MYSQL_PWD="$MYSQL_PASSWORD" mariadb --host="$NET_DOJO_MYSQL_IPV4" \
+  --user="$MYSQL_USER" --database="$MYSQL_DATABASE" --execute='SELECT 1' >/dev/null 2>&1; then
   # Online
   exit 0
 fi

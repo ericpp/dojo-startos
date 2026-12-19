@@ -87,7 +87,7 @@ Two models: one the package owns, and one the container writes for the package t
 
 Dojo's own configuration is not modelled. Everything the package needs to set is passed as environment under `S9_`-prefixed names, and a config script inside the container maps those onto the names Dojo actually reads. **That indirection is load-bearing**: the script sources upstream's own defaults, which would overwrite anything set directly under the upstream names.
 
-**Only the backend and the health checks get the whole set.** The secrets — Dojo's three keys, the MariaDB password, and the Bitcoin RPC cookie the config script reads — stay out of the other daemons' environments: MariaDB gets the network and its own password, which its entrypoint unsets before the server starts; nginx gets the network; and Soroban, a network-facing process under its own user, is started with an allowlist of only the variables its launcher reads.
+**Only the backend gets the whole set.** Each health check gets only the credentials it uses. MariaDB's entrypoint uses the database password to prepare bootstrap SQL without exporting it to MariaDB. nginx gets only the network, and Soroban's launcher starts with an allowlist of Soroban settings and the network.
 
 ## Dependencies
 
@@ -118,10 +118,10 @@ The Bitcoin RPC address is pinned to the plaintext leg, as is the indexer's — 
 
 **Two interfaces on one port**, because nginx fronts both.
 
-| Interface        | Id    | Type | Port | Path      | Description                    |
-| ---------------- | ----- | ---- | ---- | --------- | ------------------------------ |
-| Maintenance Tool | `ui`  | ui   | 9000 | `/admin/` | Dojo's admin interface         |
-| Wallet API       | `api` | api  | 9000 | `/v2/`    | What wallets pair to and query |
+| Interface        | Id    | Type | Port | Path                 | Description                    |
+| ---------------- | ----- | ---- | ---- | -------------------- | ------------------------------ |
+| Maintenance Tool | `ui`  | ui   | 9000 | `/admin/`            | Dojo's admin interface         |
+| Wallet API       | `api` | api  | 9000 | `/v2/` or `/test/v2/` | What wallets pair to and query |
 
 They are separate interfaces because they have different audiences — a person opens one in a browser, a wallet pairs to the other — and because the API path is the URL the pairing code actually carries.
 
@@ -264,9 +264,9 @@ startos_managed_env_vars: # S9_-prefixed; a container script maps them to Dojo's
   - S9_BITCOIN_ZMQ_BLOCK
   - S9_BITCOIN_ZMQ_TX
   - S9_BITCOIN_COOKIE
-  - S9_INDEXER_TYPE
   - S9_INDEXER_HOST
   - S9_INDEXER_PORT
+  - S9_API_BASE_PATH
   - S9_API_KEY
   - S9_ADMIN_KEY
   - S9_JWT_SECRET
@@ -286,7 +286,7 @@ dependencies:
   - fulcrum-testnet # required on testnet4
 interfaces: # both on port 9000, split by path
   ui: { type: ui, port: 9000, path: /admin/ }
-  api: { type: api, port: 9000, path: /v2/ }
+  api: { type: api, port: 9000, path: /v2/ } # /test/v2/ on testnet4
 actions:
   - select-bitcoin-node
   - select-indexer

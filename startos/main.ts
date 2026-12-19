@@ -33,9 +33,6 @@ const runCheckScript = async (
   successMessage: string,
   loadingMessage: string,
 ): Promise<healthFns.HealthCheckResult> => {
-  // The daemons' environment, not an empty one: the scripts source config.env
-  // too, and without the S9_* values they authenticate with an empty admin key
-  // and dial an empty Bitcoin RPC address.
   const res = await sub.exec(['bash', `${assetsDir}/${script}`], {
     env,
     timeout: 30_000,
@@ -150,47 +147,46 @@ export const main = sdk.setupMain(async ({ effects }) => {
     'dojo-sub',
   )
 
-  // Consumed by config.env, which maps these onto the NODE_* /
-  // BITCOIND_* / INDEXER_* names Dojo itself reads. The indirection is
-  // load-bearing: config.env sources upstream's own .env for defaults, which
-  // would overwrite anything set here under the upstream names.
-  const env = {
+  // config.env maps S9_* after loading upstream defaults.
+  const networkEnv = { S9_BITCOIN_NETWORK: node.network }
+  const bitcoinRpcEnv = {
+    ...networkEnv,
+    S9_BITCOIN_RPC_HOST: rpc.host,
+    S9_BITCOIN_RPC_PORT: rpc.port,
+    S9_BITCOIN_COOKIE: `${bitcoinDir}/${node.cookieFile}`,
+  }
+  const dbEnv = { ...networkEnv, S9_MYSQL_PASSWORD: store.mysqlPassword }
+  const sorobanEnv = {
+    ...networkEnv,
+    S9_SOROBAN_ANNOUNCE: store.sorobanAnnounce ? 'on' : 'off',
+  }
+  const apiCheckEnv = { ...networkEnv, S9_ADMIN_KEY: store.adminKey }
+  const syncEnv = { ...bitcoinRpcEnv, ...apiCheckEnv }
+
+  // Only the backend receives all of Dojo's credentials.
+  const backendEnv = {
+    ...bitcoinRpcEnv,
+    ...dbEnv,
+    ...sorobanEnv,
+    ...apiCheckEnv,
     S9_DATA_DIR: dataDir,
     S9_TOR_ADDRESS: onion?.hostname ?? '',
     S9_TOR_ORIGIN: onion?.origin ?? '',
     S9_TOR_SOCKS_HOST: socks.host,
     S9_TOR_SOCKS_PORT: socks.port,
-    S9_BITCOIN_NETWORK: node.network,
-    S9_BITCOIN_RPC_HOST: rpc.host,
-    S9_BITCOIN_RPC_PORT: rpc.port,
     S9_BITCOIN_ZMQ_BLOCK: bitcoin.zmqBlock,
     S9_BITCOIN_ZMQ_TX: bitcoin.zmqTx,
-    S9_BITCOIN_COOKIE: `${bitcoinDir}/${node.cookieFile}`,
-    S9_INDEXER_TYPE: store.indexer,
     S9_INDEXER_HOST: electrum.host,
     S9_INDEXER_PORT: electrum.port,
+    S9_API_BASE_PATH: node.apiBasePath,
     S9_API_KEY: store.apiKey,
-    S9_ADMIN_KEY: store.adminKey,
     S9_JWT_SECRET: store.jwtSecret,
-    S9_MYSQL_PASSWORD: store.mysqlPassword,
     S9_PAYMENT_CODE: store.paymentCode ?? '',
-    S9_SOROBAN_ANNOUNCE: store.sorobanAnnounce ? 'on' : 'off',
     S9_PANDOTX_PROCESS:
       store.sorobanAnnounce && store.pandotxProcess ? 'on' : 'off',
     S9_PANDOTX_PUSH: store.pandotxPush ? 'on' : 'off',
     S9_PANDOTX_FALLBACK: store.pandotxFallbackMode,
     S9_PANDOTX_RETRIES: String(store.pandotxRetries),
-  }
-
-  // Only the backend and the health checks need the whole set. Every other
-  // daemon gets just what its entrypoint reads, so Dojo's keys, the database
-  // password and (via config.env) the Bitcoin RPC cookie stay out of their
-  // environments.
-  const networkEnv = { S9_BITCOIN_NETWORK: env.S9_BITCOIN_NETWORK }
-  const dbEnv = { ...networkEnv, S9_MYSQL_PASSWORD: env.S9_MYSQL_PASSWORD }
-  const sorobanEnv = {
-    ...networkEnv,
-    S9_SOROBAN_ANNOUNCE: env.S9_SOROBAN_ANNOUNCE,
   }
 
   return sdk.Daemons.of(effects)
@@ -223,7 +219,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fn: () =>
           runCheckScript(
             sub,
-            env,
+            bitcoinRpcEnv,
             'check-bitcoin-client.sh',
             i18n('Bitcoin is a client Dojo supports'),
             i18n('Waiting for Bitcoin...'),
@@ -240,7 +236,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fn: () =>
           runCheckScript(
             sub,
-            env,
+            dbEnv,
             'check-mysql.sh',
             i18n('The database is accepting connections'),
             i18n('The database is starting...'),
@@ -259,7 +255,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fn: () =>
           runCheckScript(
             sub,
-            env,
+            networkEnv,
             'check-soroban.sh',
             i18n('Soroban is running'),
             i18n('Soroban is starting...'),
@@ -269,14 +265,17 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
     .addDaemon('backend', {
       subcontainer: sub,
-      exec: { command: ['bash', `${assetsDir}/backend-entrypoint.sh`], env },
+      exec: {
+        command: ['bash', `${assetsDir}/backend-entrypoint.sh`],
+        env: backendEnv,
+      },
       ready: {
         display: i18n('Dojo API'),
         gracePeriod: 120_000,
         fn: () =>
           runCheckScript(
             sub,
-            env,
+            apiCheckEnv,
             'check-api.sh',
             i18n('The Dojo API is accepting connections'),
             i18n('The Dojo API is starting...'),
@@ -307,7 +306,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fn: () =>
           runCheckScript(
             sub,
-            env,
+            apiCheckEnv,
             'check-pushtx.sh',
             i18n('Dojo can broadcast transactions'),
             i18n('The broadcast endpoint is starting...'),
@@ -322,7 +321,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         fn: () =>
           runCheckScript(
             sub,
-            env,
+            syncEnv,
             'check-synced.sh',
             i18n('Dojo is caught up with the chain'),
             i18n('Dojo is syncing...'),

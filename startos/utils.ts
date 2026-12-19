@@ -29,6 +29,7 @@ import {
   electrumPort as fulcrumTestnetPort,
   mainHostId as fulcrumTestnetHostId,
 } from 'fulcrum-testnet-startos/startos/utils'
+import type { StoreJson } from './fileModels/store.json'
 import { sdk } from './sdk'
 
 /** nginx — the only port reachable from outside the container. */
@@ -52,13 +53,14 @@ export const mysqlUser = 'samourai'
 
 /**
  * Each supported Bitcoin flavor's bindings, imported from that package rather
- * than hardcoded — mainnet and testnet4 differ on every port and on which
- * volume holds the RPC cookie. Keyed by package id, which is also the
- * dependency id in dependencies.ts.
+ * than hardcoded. Keyed by package id, which is also the dependency id in
+ * dependencies.ts. The Wallet API path applies to the published interface and
+ * pairing code.
  */
 export const bitcoinNodes = {
   bitcoind: {
     network: 'mainnet',
+    apiBasePath: '/v2',
     rpc: { hostId: coreRpcHostId, internalPort: coreRpcPort },
     zmqBlock: { hostId: coreZmqHostId, internalPort: coreZmqPortBlock },
     zmqTx: { hostId: coreZmqHostId, internalPort: coreZmqPortTransaction },
@@ -67,6 +69,7 @@ export const bitcoinNodes = {
   },
   'bitcoind-testnet': {
     network: 'testnet',
+    apiBasePath: '/test/v2',
     rpc: { hostId: testnetRpcHostId, internalPort: testnetRpcPort },
     zmqBlock: { hostId: testnetZmqHostId, internalPort: testnetZmqPortBlock },
     zmqTx: {
@@ -103,7 +106,7 @@ export type Indexer = keyof typeof indexers
  */
 export const activeIndexer = (
   bitcoinNode: BitcoinNode,
-  selected: 'fulcrum' | 'electrs',
+  selected: StoreJson['indexer'],
 ): Indexer =>
   bitcoinNode === 'bitcoind-testnet' ? 'fulcrum-testnet' : selected
 
@@ -134,7 +137,7 @@ export const getBitcoinBridge = async (
 }
 
 /**
- * The selected indexer's plaintext Electrum endpoint over the bridge. Both
+ * The selected indexer's plaintext Electrum endpoint over the bridge. The
  * indexers bind Electrum as `secure: null` with `addSsl`, publishing a
  * plaintext and a TLS address; Dojo speaks plain TCP, so pin the plaintext one.
  */
